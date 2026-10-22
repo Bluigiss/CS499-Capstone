@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">Inventory App</string>
+
+    <!-- Login -->
+    <string name="login_title">Welcome — Log in</string>
+    <string name="hint_username">Username</string>
+    <string name="hint_password">Password</string>
+    <string name="btn_login">Log In</string>
+    <string name="btn_create_account">Create Account</string>
+
+    <!-- Main menu -->
+    <string name="btn_view_inventory">View Inventory</string>
+    <string name="btn_add_new">Add New Item</string>
+    <string name="btn_permission">SMS Permission Settings</string>
+
+    <!-- Inventory -->
+    <string name="inventory_title">Inventory</string>
+    <string name="label_name">Name</string>
+    <string name="label_quantity">Qty</string>
+    <string name="label_actions">Actions</string>
+    <string name="btn_add_item">Add Item</string>
+
+    <!-- Item card -->
+    <string name="desc_delete">Delete item</string>
+
+    <!-- Add/Edit -->
+    <string name="add_edit_title">Add / Edit Item</string>
+    <string name="hint_item_name">Item name</string>
+    <string name="hint_quantity">Initial quantity</string>
+    <string name="hint_notes">Notes (optional)</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_cancel">Cancel</string>
+
+    <!-- Permission -->
+    <string name="permission_title">SMS Permission</string>
+    <string name="permission_message">This app can send SMS alerts when an item reaches zero. Allowing SMS is optional; if denied the app still works without SMS alerts.</string>
+    <string name="btn_grant">Grant Permission</string>
+    <string name="btn_deny">Deny</string>
+</resources>
