@@ -11,8 +11,10 @@ import androidx.core.content.ContextCompat
 
 class PermissionActivity : AppCompatActivity() {
 
+    // Request code used to identify the SMS permission response.
     private val SMS_REQUEST_CODE = 3001
 
+    // Show permission choices and connect their button actions.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.layout_permission_prompt)
@@ -20,6 +22,7 @@ class PermissionActivity : AppCompatActivity() {
         val btnGrant = findViewById<Button>(R.id.grantPermissionButton)
         val btnDeny = findViewById<Button>(R.id.denyPermissionButton)
 
+        // Ask Android for SMS permission only when it is not already granted.
         btnGrant.setOnClickListener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.SEND_SMS), SMS_REQUEST_CODE)
@@ -36,6 +39,7 @@ class PermissionActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Report the permission result and close this screen.
         if (requestCode == SMS_REQUEST_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(this, "SMS permission granted", Toast.LENGTH_SHORT).show()
