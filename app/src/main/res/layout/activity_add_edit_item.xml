@@ -10,6 +10,13 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal">
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@id/itemNameField"
+            android:text="@string/label_item_name"
+            android:textStyle="bold"/>
+
         <EditText
             android:id="@+id/itemNameField"
             android:layout_width="match_parent"
@@ -17,11 +24,33 @@
             android:hint="@string/hint_item_name"
             android:layout_marginBottom="16dp"/>
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@id/quantityField"
+            android:text="@string/label_current_quantity"
+            android:textStyle="bold"/>
+
         <EditText
             android:id="@+id/quantityField"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/hint_quantity"
+            android:inputType="number"
+            android:layout_marginBottom="24dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@id/minimumQuantityField"
+            android:text="@string/label_minimum_quantity"
+            android:textStyle="bold"/>
+
+        <EditText
+            android:id="@+id/minimumQuantityField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/hint_minimum_quantity"
             android:inputType="number"
             android:layout_marginBottom="24dp"/>
 

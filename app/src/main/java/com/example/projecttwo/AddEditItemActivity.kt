@@ -8,63 +8,121 @@ import androidx.appcompat.app.AppCompatActivity
 
 class AddEditItemActivity : AppCompatActivity() {
 
+    // Form fields and item state.
     private lateinit var etName: EditText
     private lateinit var etQty: EditText
+    private lateinit var etMinimumQty: EditText
     private lateinit var btnSave: Button
     private lateinit var btnCancel: Button
-    private lateinit var db: DBHelper
+    private lateinit var repository: InventoryRepository
     private var editingId: Int? = null
     private var userId: Int = -1
 
+    // Load the form and fill it when an existing item is being edited.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_edit_item)
 
-        db = DBHelper(this)
+        repository = InventoryRepository(this)
+        // Connect the form and actions.
         etName = findViewById(R.id.itemNameField)
         etQty = findViewById(R.id.quantityField)
+        etMinimumQty = findViewById(R.id.minimumQuantityField)
         btnSave = findViewById(R.id.saveButton)
         btnCancel = findViewById(R.id.cancelButton)
 
         userId = intent.getIntExtra("userId", -1)
+        if (userId < 0) {
+            Toast.makeText(this, R.string.inventory_operation_failed, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
 
         editingId = intent.getIntExtra("itemId", -1).takeIf { it != -1 }
 
-        if (editingId != null) {
-            val item = db.getItemById(editingId!!)
-            item?.let {
-                etName.setText(it.name)
-                etQty.setText(it.quantity.toString())
+        val itemId = editingId
+        if (itemId != null) {
+            val item = repository.getItem(itemId, userId)
+            if (item == null) {
+                Toast.makeText(this, R.string.item_not_found, Toast.LENGTH_SHORT).show()
+                finish()
+                return
             }
+            etName.setText(item.name)
+            etQty.setText(item.quantity.toString())
+            etMinimumQty.setText(item.minimumQuantity.toString())
         }
 
         btnSave.setOnClickListener { saveItem() }
         btnCancel.setOnClickListener { finish() }
     }
 
+    // Validate the entered values and save the item through the repository.
     private fun saveItem() {
+        // Validate the form before saving.
         val name = etName.text.toString().trim()
-        val qtyText = etQty.text.toString().trim()
-
-        if (name.isEmpty() || qtyText.isEmpty()) {
-            Toast.makeText(this, "Please enter name and quantity", Toast.LENGTH_SHORT).show()
+        val quantity = etQty.text.toString().trim().toIntOrNull()
+        if (quantity == null) {
+            etQty.error = getString(R.string.validation_quantity)
+            etQty.requestFocus()
             return
         }
 
-        val qty = qtyText.toIntOrNull()
-        if (qty == null || qty < 0) {
-            Toast.makeText(this, "Enter a valid quantity", Toast.LENGTH_SHORT).show()
+        val minimumQuantity = etMinimumQty.text.toString().trim().toIntOrNull()
+        if (minimumQuantity == null) {
+            etMinimumQty.error = getString(R.string.validation_minimum_quantity)
+            etMinimumQty.requestFocus()
             return
         }
 
-        if (editingId != null) {
-            db.updateItem(editingId!!, name, qty)
-            Toast.makeText(this, "Item updated", Toast.LENGTH_SHORT).show()
-        } else {
-            db.insertItem(name, qty, userId)
-            Toast.makeText(this, "Item added", Toast.LENGTH_SHORT).show()
+        val validationError = InventoryRules.validate(
+            name,
+            quantity,
+            minimumQuantity
+        )
+
+        when (validationError) {
+            InventoryValidationError.EMPTY_NAME -> {
+                etName.error = getString(R.string.validation_item_name_required)
+                etName.requestFocus()
+                return
+            }
+            InventoryValidationError.INVALID_QUANTITY -> {
+                etQty.error = getString(R.string.validation_quantity)
+                etQty.requestFocus()
+                return
+            }
+            InventoryValidationError.INVALID_MINIMUM_QUANTITY -> {
+                etMinimumQty.error = getString(R.string.validation_minimum_quantity)
+                etMinimumQty.requestFocus()
+                return
+            }
+            null -> Unit
         }
 
+        if (!repository.saveItem(
+                editingId,
+                name,
+                quantity,
+                minimumQuantity,
+                userId
+            )
+        ) {
+            Toast.makeText(this, R.string.inventory_operation_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        Toast.makeText(
+            this,
+            if (editingId == null) R.string.item_added else R.string.item_updated,
+            Toast.LENGTH_SHORT
+        ).show()
         finish()
+    }
+
+    // Release the database helper when the screen closes.
+    override fun onDestroy() {
+        repository.close()
+        super.onDestroy()
     }
 }

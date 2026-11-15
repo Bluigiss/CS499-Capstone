@@ -9,12 +9,14 @@ import androidx.appcompat.app.AppCompatActivity
 
 class LoginActivity : AppCompatActivity() {
 
+    // Login form and database access.
     private lateinit var db: DBHelper
     private lateinit var etUsername: EditText
     private lateinit var etPassword: EditText
     private lateinit var btnLogin: Button
     private lateinit var btnCreate: Button
 
+    // Set up the login form and connect its buttons.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_login)
@@ -31,6 +33,7 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun attemptLogin() {
+        // Check credentials and open the main menu.
         val username = etUsername.text.toString().trim()
         val password = etPassword.text.toString()
 
@@ -52,7 +55,9 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
+    // Validate the form and save a new account.
     private fun createAccount() {
+        // Validate account details before creating the user.
         val username = etUsername.text.toString().trim()
         val password = etPassword.text.toString()
 

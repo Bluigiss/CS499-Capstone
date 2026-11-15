@@ -19,15 +19,39 @@
     <string name="label_quantity">Qty</string>
     <string name="label_actions">Actions</string>
     <string name="btn_add_item">Add Item</string>
+    <string name="inventory_summary_empty">Items: 0 | Need restocking: 0 | Low stock: 0 | Out of stock: 0</string>
+    <string name="inventory_summary">Items: %1$d | Need restocking: %2$d | Low stock: %3$d | Out of stock: %4$d</string>
+    <string name="hint_search_inventory">Search items by name</string>
+    <string name="item_minimum_quantity">Minimum: %1$d</string>
+    <string name="status_in_stock">In stock</string>
+    <string name="status_low_stock">Low stock</string>
+    <string name="status_out_of_stock">Out of stock</string>
+    <string name="desc_decrease_quantity">Decrease quantity</string>
+    <string name="desc_increase_quantity">Increase quantity</string>
+    <string name="desc_edit_item">Edit item</string>
+    <string name="btn_delete">Delete</string>
+    <string name="delete_confirmation_title">Delete item?</string>
+    <string name="delete_confirmation_message">Are you sure you want to delete “%1$s”?</string>
+    <string name="inventory_operation_failed">The inventory change could not be saved. Please try again.</string>
+    <string name="item_not_found">This item could not be found in your inventory.</string>
+    <string name="item_added">Item added.</string>
+    <string name="item_updated">Item updated.</string>
 
     <!-- Item card -->
     <string name="desc_delete">Delete item</string>
 
     <!-- Add/Edit -->
     <string name="add_edit_title">Add / Edit Item</string>
+    <string name="label_item_name">Item name</string>
+    <string name="label_current_quantity">Current quantity</string>
+    <string name="label_minimum_quantity">Minimum stock quantity</string>
     <string name="hint_item_name">Item name</string>
     <string name="hint_quantity">Initial quantity</string>
+    <string name="hint_minimum_quantity">Minimum quantity</string>
     <string name="hint_notes">Notes (optional)</string>
+    <string name="validation_item_name_required">Enter an item name.</string>
+    <string name="validation_quantity">Enter a whole quantity of zero or more.</string>
+    <string name="validation_minimum_quantity">Enter a whole minimum quantity of zero or more.</string>
     <string name="btn_save">Save</string>
     <string name="btn_cancel">Cancel</string>
 
@@ -36,4 +60,10 @@
     <string name="permission_message">This app can send SMS alerts when an item reaches zero. Allowing SMS is optional; if denied the app still works without SMS alerts.</string>
     <string name="btn_grant">Grant Permission</string>
     <string name="btn_deny">Deny</string>
+
+    <string-array name="inventory_filters">
+        <item>All Items</item>
+        <item>Low Stock</item>
+        <item>Out of Stock</item>
+    </string-array>
 </resources>
