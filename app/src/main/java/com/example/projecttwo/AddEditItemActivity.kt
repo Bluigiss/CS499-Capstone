@@ -38,6 +38,7 @@ class AddEditItemActivity : AppCompatActivity() {
             return
         }
 
+        // No item ID means the form is creating an item rather than editing one.
         editingId = intent.getIntExtra("itemId", -1).takeIf { it != -1 }
 
         val itemId = editingId
