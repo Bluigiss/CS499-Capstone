@@ -46,23 +46,15 @@ class InventoryAdapter(
             R.string.item_minimum_quantity,
             item.minimumQuantity
         )
-        val status = InventoryRules.status(item)
-        holder.txtStatus.text = holder.itemView.context.getString(
-            when (status) {
-                InventoryStatus.IN_STOCK -> R.string.status_in_stock
-                InventoryStatus.LOW_STOCK -> R.string.status_low_stock
-                InventoryStatus.OUT_OF_STOCK -> R.string.status_out_of_stock
-            }
-        )
+        // Keep each status label paired with its display color.
+        val (statusText, statusColor) = when (InventoryRules.status(item)) {
+            InventoryStatus.IN_STOCK -> R.string.status_in_stock to R.color.inventory_in_stock
+            InventoryStatus.LOW_STOCK -> R.string.status_low_stock to R.color.inventory_low_stock
+            InventoryStatus.OUT_OF_STOCK -> R.string.status_out_of_stock to R.color.inventory_out_of_stock
+        }
+        holder.txtStatus.text = holder.itemView.context.getString(statusText)
         holder.txtStatus.setTextColor(
-            ContextCompat.getColor(
-                holder.itemView.context,
-                when (status) {
-                    InventoryStatus.IN_STOCK -> R.color.inventory_in_stock
-                    InventoryStatus.LOW_STOCK -> R.color.inventory_low_stock
-                    InventoryStatus.OUT_OF_STOCK -> R.color.inventory_out_of_stock
-                }
-            )
+            ContextCompat.getColor(holder.itemView.context, statusColor)
         )
 
         holder.btnIncrease.setOnClickListener {
@@ -93,21 +85,4 @@ class InventoryAdapter(
         notifyDataSetChanged()
     }
 
-    // Refresh one card after its quantity or details change.
-    fun updateItem(updatedItem: Item) {
-        val position = items.indexOfFirst { it.id == updatedItem.id }
-        if (position != -1) {
-            items[position] = updatedItem
-            notifyItemChanged(position)
-        }
-    }
-
-    // Remove a deleted item from the visible cards.
-    fun removeItem(item: Item) {
-        val position = items.indexOfFirst { it.id == item.id }
-        if (position != -1) {
-            items.removeAt(position)
-            notifyItemRemoved(position)
-        }
-    }
 }

@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.ArrayRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
@@ -28,7 +29,9 @@ class InventoryActivity : AppCompatActivity() {
     private lateinit var inventorySummary: TextView
     private lateinit var searchField: EditText
     private lateinit var inventoryFilter: Spinner
+    private lateinit var inventorySort: Spinner
     private var selectedFilter = InventoryFilter.ALL
+    private var selectedSort = InventorySortMode.URGENCY
     private var userId: Int = -1
 
     // Set up the inventory list, search, filters, and item actions.
@@ -41,31 +44,21 @@ class InventoryActivity : AppCompatActivity() {
         inventorySummary = findViewById(R.id.txtInventorySummary)
         searchField = findViewById(R.id.inventorySearchField)
         inventoryFilter = findViewById(R.id.inventoryFilter)
+        inventorySort = findViewById(R.id.inventorySort)
 
         recyclerView = findViewById(R.id.recyclerViewInventory)
         recyclerView.layoutManager = GridLayoutManager(this, 1)
 
-        inventoryFilter.adapter = ArrayAdapter.createFromResource(
-            this,
-            R.array.inventory_filters,
-            android.R.layout.simple_spinner_item
-        ).also { spinnerAdapter ->
-            spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        // Spinner choices must stay in the same order as their enum values.
+        setupSpinner(inventoryFilter, R.array.inventory_filters) { position ->
+            selectedFilter = InventoryFilter.values()[position]
+            refreshVisibleItems()
         }
-        // Refilter the list whenever the selected stock status changes.
-        inventoryFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                selectedFilter = InventoryFilter.values()[position]
-                refreshVisibleItems()
-            }
+        setupSpinner(inventorySort, R.array.inventory_sort_modes) { position ->
+            selectedSort = InventorySortMode.values()[position]
+            refreshVisibleItems()
+        }
 
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
         searchField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -78,21 +71,16 @@ class InventoryActivity : AppCompatActivity() {
         adapter = InventoryAdapter(
             visibleItems,
             onIncrease = { item ->
+                // Avoid overflowing the largest supported quantity.
                 if (item.quantity == Int.MAX_VALUE) {
                     showOperationFailed()
-                } else if (repository.updateQuantity(item, item.quantity + 1, userId)) {
-                    updateItem(item.copy(quantity = item.quantity + 1))
                 } else {
-                    showOperationFailed()
+                    updateItemQuantity(item, item.quantity + 1)
                 }
             },
             onDecrease = { item ->
                 if (item.quantity > 0) {
-                    if (repository.updateQuantity(item, item.quantity - 1, userId)) {
-                        updateItem(item.copy(quantity = item.quantity - 1))
-                    } else {
-                        showOperationFailed()
-                    }
+                    updateItemQuantity(item, item.quantity - 1)
                 }
             },
             onDelete = { item ->
@@ -110,21 +98,13 @@ class InventoryActivity : AppCompatActivity() {
                     }
                     .show()
             },
-            onEdit = { item ->
-                startActivity(
-                    Intent(this, AddEditItemActivity::class.java)
-                        .putExtra("userId", userId)
-                        .putExtra("itemId", item.id)
-                )
-            }
+            onEdit = { item -> startAddEditActivity(item.id) }
         )
 
         recyclerView.adapter = adapter
 
         findViewById<Button>(R.id.btnAddItem).setOnClickListener {
-            val intent = Intent(this, AddEditItemActivity::class.java)
-            intent.putExtra("userId", userId)
-            startActivity(intent)
+            startAddEditActivity()
         }
 
     }
@@ -137,6 +117,39 @@ class InventoryActivity : AppCompatActivity() {
     override fun onDestroy() {
         repository.close()
         super.onDestroy()
+    }
+
+    private fun setupSpinner(spinner: Spinner, @ArrayRes choices: Int, onSelected: (Int) -> Unit) {
+        spinner.adapter = ArrayAdapter.createFromResource(
+            this,
+            choices,
+            android.R.layout.simple_spinner_item
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                onSelected(position)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    // An item ID opens edit mode; without one, the form creates a new item.
+    private fun startAddEditActivity(itemId: Int? = null) {
+        val intent = Intent(this, AddEditItemActivity::class.java).apply {
+            putExtra("userId", userId)
+            if (itemId != null) putExtra("itemId", itemId)
+        }
+        startActivity(intent)
+    }
+
+    // Only update the screen after the database accepts the change.
+    private fun updateItemQuantity(item: Item, quantity: Int) {
+        if (repository.updateQuantity(item, quantity, userId)) {
+            updateItem(item.copy(quantity = quantity))
+        } else {
+            showOperationFailed()
+        }
     }
 
     // Refresh the list and summary when returning to this screen.
@@ -160,22 +173,30 @@ class InventoryActivity : AppCompatActivity() {
         updateInventorySummary()
     }
 
-    // Apply the current search text and stock filter to all loaded items.
+    // Apply the search, stock filter, and sort mode to all loaded items.
     private fun refreshVisibleItems() {
+        // Spinner callbacks can arrive before the adapter is set up.
         if (!::adapter.isInitialized) return
-        adapter.replaceItems(
-            InventoryRules.filterItems(
-                items,
-                searchField.text.toString(),
-                selectedFilter
-            )
+        val visible = InventoryRules.filterAndSortItems(
+            items,
+            searchField.text.toString(),
+            selectedFilter,
+            selectedSort
         )
+        adapter.replaceItems(visible)
     }
 
     // Summarize all inventory items, including those hidden by search or filters.
     private fun updateInventorySummary() {
-        val lowStockCount = items.count { InventoryRules.status(it) == InventoryStatus.LOW_STOCK }
-        val outOfStockCount = items.count { InventoryRules.status(it) == InventoryStatus.OUT_OF_STOCK }
+        var lowStockCount = 0
+        var outOfStockCount = 0
+        for (item in items) {
+            when (InventoryRules.status(item)) {
+                InventoryStatus.LOW_STOCK -> lowStockCount++
+                InventoryStatus.OUT_OF_STOCK -> outOfStockCount++
+                InventoryStatus.IN_STOCK -> Unit
+            }
+        }
         inventorySummary.text = getString(
             R.string.inventory_summary,
             items.size,

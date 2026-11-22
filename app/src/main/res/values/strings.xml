@@ -15,9 +15,6 @@
 
     <!-- Inventory -->
     <string name="inventory_title">Inventory</string>
-    <string name="label_name">Name</string>
-    <string name="label_quantity">Qty</string>
-    <string name="label_actions">Actions</string>
     <string name="btn_add_item">Add Item</string>
     <string name="inventory_summary_empty">Items: 0 | Need restocking: 0 | Low stock: 0 | Out of stock: 0</string>
     <string name="inventory_summary">Items: %1$d | Need restocking: %2$d | Low stock: %3$d | Out of stock: %4$d</string>
@@ -41,14 +38,12 @@
     <string name="desc_delete">Delete item</string>
 
     <!-- Add/Edit -->
-    <string name="add_edit_title">Add / Edit Item</string>
     <string name="label_item_name">Item name</string>
     <string name="label_current_quantity">Current quantity</string>
     <string name="label_minimum_quantity">Minimum stock quantity</string>
     <string name="hint_item_name">Item name</string>
     <string name="hint_quantity">Initial quantity</string>
     <string name="hint_minimum_quantity">Minimum quantity</string>
-    <string name="hint_notes">Notes (optional)</string>
     <string name="validation_item_name_required">Enter an item name.</string>
     <string name="validation_quantity">Enter a whole quantity of zero or more.</string>
     <string name="validation_minimum_quantity">Enter a whole minimum quantity of zero or more.</string>
@@ -66,4 +61,9 @@
         <item>Low Stock</item>
         <item>Out of Stock</item>
     </string-array>
-</resources>
+
+    <string-array name="inventory_sort_modes">
+        <item>Sort by Urgency</item>
+        <item>Sort by Name</item>
+        <item>Sort by Quantity</item>
+    </string-array></resources>
