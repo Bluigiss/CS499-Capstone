@@ -9,7 +9,7 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
 
     companion object {
         const val DATABASE_NAME = "inventory_app.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 4
 
         // Users table and column names.
         const val TABLE_USERS = "users"
@@ -24,6 +24,20 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
         const val COL_ITEM_QTY = "quantity"
         const val COL_ITEM_MIN_QTY = "minimum_quantity"
         const val COL_ITEM_USER_ID = "user_id" // link items to users
+        private const val INDEX_ITEMS_USER_ID = "index_items_user_id"
+        private val ITEM_COLUMNS = arrayOf(
+            COL_ITEM_ID,
+            COL_ITEM_NAME,
+            COL_ITEM_QTY,
+            COL_ITEM_MIN_QTY,
+            COL_ITEM_USER_ID
+        )
+    }
+
+    // Enforce valid user references through the schema's foreign-key constraint.
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.setForeignKeyConstraintsEnabled(true)
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -36,35 +50,33 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
             );
         """.trimIndent()
 
-        val createItems = """
-            CREATE TABLE $TABLE_ITEMS (
-                $COL_ITEM_ID INTEGER PRIMARY KEY AUTOINCREMENT,
-                $COL_ITEM_NAME TEXT,
-                $COL_ITEM_QTY INTEGER,
-                $COL_ITEM_MIN_QTY INTEGER NOT NULL DEFAULT 0,
-                $COL_ITEM_USER_ID INTEGER
-            );
-        """.trimIndent()
-
         db.execSQL(createUsers)
-        db.execSQL(createItems)
+        createItemsTable(db, TABLE_ITEMS)
+        createItemsUserIndex(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Add the minimum-stock value without removing existing items.
+        // Add the minimum-stock value while preserving existing inventory.
         if (oldVersion < 2) {
             db.execSQL(
                 "ALTER TABLE $TABLE_ITEMS ADD COLUMN $COL_ITEM_MIN_QTY INTEGER NOT NULL DEFAULT 0"
             )
         }
+
+        // Add database validation and convert saved plain-text passwords.
+        if (oldVersion < 4) {
+            migrateItemsToVersionFour(db)
+            migratePasswordsToHashed(db)
+        }
     }
 
     // Create a user account and report whether it was added.
     fun createUser(username: String, password: String): Boolean {
+        if (username.isBlank() || password.isEmpty()) return false
         val db = writableDatabase
         val cv = ContentValues().apply {
             put(COL_USERNAME, username)
-            put(COL_PASSWORD, password)
+            put(COL_PASSWORD, PasswordHasher.hash(password))
         }
         val id = db.insert(TABLE_USERS, null, cv)
         return id != -1L
@@ -73,16 +85,19 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
     // Check whether the supplied credentials match a saved account.
     fun checkUser(username: String, password: String): Boolean {
         val db = readableDatabase
-        val cursor = db.query(
+        return db.query(
             TABLE_USERS,
-            arrayOf(COL_USER_ID),
-            "$COL_USERNAME = ? AND $COL_PASSWORD = ?",
-            arrayOf(username, password),
+            arrayOf(COL_PASSWORD),
+            "$COL_USERNAME = ?",
+            arrayOf(username),
             null, null, null
-        )
-        val exists = cursor.count > 0
-        cursor.close()
-        return exists
+        ).use { cursor ->
+            cursor.moveToFirst() &&
+                PasswordHasher.verify(
+                    password,
+                    cursor.getString(cursor.getColumnIndexOrThrow(COL_PASSWORD)).orEmpty()
+                )
+        }
     }
 
     // Check whether a username is already in use.
@@ -171,11 +186,33 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
         val db = readableDatabase
         val cursor = db.query(
             TABLE_ITEMS,
-            null,
+            ITEM_COLUMNS,
             "$COL_ITEM_USER_ID = ?",
             arrayOf(userId.toString()),
             null, null,
             "$COL_ITEM_NAME ASC"
+        )
+        cursor.use {
+            if (it.moveToFirst()) {
+                do {
+                    list.add(it.toItem())
+                } while (it.moveToNext())
+            }
+        }
+        return list
+    }
+
+    // Load items at or below their minimum stock for one user.
+    fun getLowStockItemsForUser(userId: Int): List<Item> {
+        val list = mutableListOf<Item>()
+        val cursor = readableDatabase.query(
+            TABLE_ITEMS,
+            ITEM_COLUMNS,
+            "$COL_ITEM_USER_ID = ? AND $COL_ITEM_QTY <= $COL_ITEM_MIN_QTY",
+            arrayOf(userId.toString()),
+            null,
+            null,
+            "$COL_ITEM_QTY ASC, $COL_ITEM_NAME ASC"
         )
         cursor.use {
             if (it.moveToFirst()) {
@@ -192,7 +229,7 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
         val db = readableDatabase
         val cursor = db.query(
             TABLE_ITEMS,
-            null,
+            ITEM_COLUMNS,
             "$COL_ITEM_ID = ? AND $COL_ITEM_USER_ID = ?",
             arrayOf(id.toString(), userId.toString()),
             null,
@@ -203,6 +240,93 @@ class DBHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null
             if (it.moveToFirst()) it.toItem() else null
         }
         return item
+    }
+
+    // Create an items table with required fields and a valid user owner.
+    private fun createItemsTable(db: SQLiteDatabase, tableName: String) {
+        db.execSQL(
+            """
+                CREATE TABLE $tableName (
+                    $COL_ITEM_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                    $COL_ITEM_NAME TEXT NOT NULL,
+                    $COL_ITEM_QTY INTEGER NOT NULL CHECK ($COL_ITEM_QTY >= 0),
+                    $COL_ITEM_MIN_QTY INTEGER NOT NULL DEFAULT 0 CHECK ($COL_ITEM_MIN_QTY >= 0),
+                    $COL_ITEM_USER_ID INTEGER NOT NULL,
+                    CHECK (length(trim($COL_ITEM_NAME)) > 0),
+                    FOREIGN KEY ($COL_ITEM_USER_ID) REFERENCES $TABLE_USERS($COL_USER_ID)
+                )
+            """.trimIndent()
+        )
+    }
+
+    // Rebuild the table with database-level validation while preserving item IDs and values.
+    private fun migrateItemsToVersionFour(db: SQLiteDatabase) {
+        val temporaryTable = "${TABLE_ITEMS}_new"
+        createItemsTable(db, temporaryTable)
+        db.execSQL(
+            """
+                INSERT INTO $temporaryTable (
+                    $COL_ITEM_ID,
+                    $COL_ITEM_NAME,
+                    $COL_ITEM_QTY,
+                    $COL_ITEM_MIN_QTY,
+                    $COL_ITEM_USER_ID
+                )
+                SELECT
+                    $COL_ITEM_ID,
+                    $COL_ITEM_NAME,
+                    $COL_ITEM_QTY,
+                    $COL_ITEM_MIN_QTY,
+                    $COL_ITEM_USER_ID
+                FROM $TABLE_ITEMS
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE $TABLE_ITEMS")
+        db.execSQL("ALTER TABLE $temporaryTable RENAME TO $TABLE_ITEMS")
+        createItemsUserIndex(db)
+    }
+
+    // Replace legacy plain-text passwords with salted password hashes.
+    private fun migratePasswordsToHashed(db: SQLiteDatabase) {
+        val passwords = db.query(
+            TABLE_USERS,
+            arrayOf(COL_USER_ID, COL_PASSWORD),
+            null,
+            null,
+            null,
+            null,
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        cursor.getInt(cursor.getColumnIndexOrThrow(COL_USER_ID)) to
+                            cursor.getString(cursor.getColumnIndexOrThrow(COL_PASSWORD))
+                    )
+                }
+            }
+        }
+
+        for ((userId, password) in passwords) {
+            val values = ContentValues().apply {
+                put(COL_PASSWORD, PasswordHasher.hash(password))
+            }
+            check(
+                db.update(
+                    TABLE_USERS,
+                    values,
+                    "$COL_USER_ID = ?",
+                    arrayOf(userId.toString())
+                ) == 1
+            ) { "Could not migrate password for user ID $userId" }
+        }
+    }
+
+    // Speed up queries that retrieve items by owner.
+    private fun createItemsUserIndex(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX $INDEX_ITEMS_USER_ID ON $TABLE_ITEMS($COL_ITEM_USER_ID)"
+        )
     }
 
     // Convert the current database row into the app's item model.

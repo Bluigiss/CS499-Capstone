@@ -59,6 +59,7 @@ class InventoryActivity : AppCompatActivity() {
             refreshVisibleItems()
         }
 
+        // Recompute the visible results whenever the search text changes.
         searchField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -109,16 +110,19 @@ class InventoryActivity : AppCompatActivity() {
 
     }
 
+    // Reload inventory so edits made on another screen are reflected.
     override fun onResume() {
         super.onResume()
         loadItemsFromDB()
     }
 
+    // Close the repository's database helper with the Activity.
     override fun onDestroy() {
         repository.close()
         super.onDestroy()
     }
 
+    // Connect a spinner to its labels and selection callback.
     private fun setupSpinner(spinner: Spinner, @ArrayRes choices: Int, onSelected: (Int) -> Unit) {
         spinner.adapter = ArrayAdapter.createFromResource(
             this,
@@ -159,6 +163,7 @@ class InventoryActivity : AppCompatActivity() {
         refreshInventory()
     }
 
+    // Replace an item's cached value after a successful quantity update.
     private fun updateItem(updatedItem: Item) {
         val index = items.indexOfFirst { it.id == updatedItem.id }
         if (index != -1) {
@@ -177,8 +182,13 @@ class InventoryActivity : AppCompatActivity() {
     private fun refreshVisibleItems() {
         // Spinner callbacks can arrive before the adapter is set up.
         if (!::adapter.isInitialized) return
+        val itemsToFilter = if (selectedFilter == InventoryFilter.LOW_STOCK) {
+            repository.getLowStockItemsForUser(userId)
+        } else {
+            items
+        }
         val visible = InventoryRules.filterAndSortItems(
-            items,
+            itemsToFilter,
             searchField.text.toString(),
             selectedFilter,
             selectedSort
@@ -206,6 +216,7 @@ class InventoryActivity : AppCompatActivity() {
         )
     }
 
+    // Tell the user when a requested inventory change was not saved.
     private fun showOperationFailed() {
         Toast.makeText(this, R.string.inventory_operation_failed, Toast.LENGTH_SHORT).show()
     }
