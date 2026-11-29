@@ -30,6 +30,7 @@
     <string name="delete_confirmation_title">Delete item?</string>
     <string name="delete_confirmation_message">Are you sure you want to delete “%1$s”?</string>
     <string name="inventory_operation_failed">The inventory change could not be saved. Please try again.</string>
+    <string name="database_operation_failed">The database operation failed. Your saved data has not been changed.</string>
     <string name="item_not_found">This item could not be found in your inventory.</string>
     <string name="item_added">Item added.</string>
     <string name="item_updated">Item updated.</string>
